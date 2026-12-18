@@ -33,3 +33,9 @@ logs
 .env
 .env.local
 .env.production
+# Local screenshot output (Argos and page.screenshot)
+screenshots/
+
+# Allure
+allure-results/
+allure-report/

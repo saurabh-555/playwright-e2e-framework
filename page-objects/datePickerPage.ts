@@ -1,39 +1,45 @@
-import{Page,expect} from "@playwright/test";
-import { HelperBase } from "./helperBase";
+import { expect } from '@playwright/test';
+import { HelperBase } from './helperBase';
 
-export class DatePickerPage extends HelperBase{
+/** Actions on the Forms > Datepicker page. */
+export class DatePickerPage extends HelperBase {
+  /**
+   * Picks a date relative to today in the "Common Datepicker" and asserts the
+   * input shows it. Negative offsets select past dates.
+   * @param daysFromToday offset in days, e.g. 17 or -1
+   */
+  async selectCommonDatePickerDateFromToday(daysFromToday: number) {
+    const input = this.page.getByPlaceholder('Form Picker');
+    await input.click();
 
-    constructor(page:Page){
-        super(page)
+    const target = new Date();
+    target.setDate(target.getDate() + daysFromToday);
+    await this.navigateCalendarTo(target);
+
+    // ng-star-inserted cells belong to the shown month; adjacent-month cells differ.
+    await this.page
+      .locator('[class="day-cell ng-star-inserted"]')
+      .getByText(String(target.getDate()), { exact: true })
+      .click();
+
+    const month = target.toLocaleString('en-US', { month: 'short' });
+    await expect(input).toHaveValue(`${month} ${target.getDate()}, ${target.getFullYear()}`);
+  }
+
+  /** Pages the calendar forward or back until it shows the target month. */
+  private async navigateCalendarTo(target: Date) {
+    const header = this.page.locator('nb-calendar-view-mode');
+    const expectedHeader = `${target.toLocaleString('en-US', { month: 'long' })} ${target.getFullYear()}`;
+
+    const today = new Date();
+    const monthDelta =
+      (target.getFullYear() - today.getFullYear()) * 12 + (target.getMonth() - today.getMonth());
+    const chevron = monthDelta >= 0 ? 'chevron-right' : 'chevron-left';
+    const button = this.page.locator(`nb-calendar-pageable-navigation [data-name="${chevron}"]`);
+
+    for (let i = 0; i < Math.abs(monthDelta); i++) {
+      await button.click();
     }
-
-    async selectCommonDatePickerDateFromToday(numberOfDaysFromToday:number){
-            const calendarInputField = this.page.getByPlaceholder("Form Picker")
-            await calendarInputField.click()
-        
-            let date = new Date()
-            date.setDate(date.getDate() + numberOfDaysFromToday)
-            const expectedDate = date.getDate().toString()
-            const expectedMonthShort = date.toLocaleString('EN-US',{month:'short'})
-            const expectedMonthLong = date.toLocaleString('EN-US',{month:'long'})
-            const expectedYear = date.getFullYear()  
-            const dateToAssert = `${expectedMonthShort} ${expectedDate}, ${expectedYear}`
-
-            let calendarMonthAndYear = await this.page.locator('nb-calendar-view-mode').textContent();
-            if (!calendarMonthAndYear) {
-            throw new Error('Calendar view mode text not found');
-            }
-
-            const expectedMonthAndYear = `${expectedMonthLong} ${expectedYear}`;
-            while (!calendarMonthAndYear.includes(expectedMonthAndYear)) {
-            await this.page.locator('nb-calendar-pageable-navigation [data-name="chevron-right"]').click();
-            calendarMonthAndYear = await this.page.locator('nb-calendar-view-mode').textContent();
-            if (!calendarMonthAndYear) {
-                throw new Error('Calendar view mode text not found after navigation');
-            }
-            }
-            await this.page.locator('[class="day-cell ng-star-inserted"]').getByText(expectedDate, { exact: true }).click()
-
-            await expect(calendarInputField).toHaveValue(dateToAssert)
-    }
+    await expect(header).toContainText(expectedHeader);
+  }
 }

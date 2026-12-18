@@ -1,18 +1,32 @@
 {
-  "name": "ngx-admin",
-  "version": "10.0.0",
-  "license": "MIT",
+  "name": "playwright-e2e-framework",
+  "version": "1.0.0",
+  "description": "Playwright + TypeScript end-to-end test framework for an Angular admin dashboard: page objects, fixtures, Allure reporting and GitHub Actions CI.",
+  "private": true,
+  "license": "UNLICENSED",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/bondar-artem/pw-practice-app.git"
+    "url": "git+https://github.com/saurabh-555/playwright-e2e-framework.git"
   },
   "scripts": {
     "ng": "ng",
-    "start": "ng serve",
-    "smoke": "npx playwright test --project=chromium --grep=\"@smoke\"",
-    "PageObjects-chrome": "npx playwright test UsePOM.spec.ts --project=chromium",
-    "PageObjects-firefox": "npx playwright test UsePOM.spec.ts --project=firefox",
-    "PageObjects-all": "npx playwright test UsePOM.spec.ts --project=chromium & npx playwright test UsePOM.spec.ts --project=firefox"
+    "start": "ng serve --host 127.0.0.1 --port 4200",
+    "test": "playwright test",
+    "test:chromium": "playwright test --project=chromium",
+    "test:firefox": "playwright test --project=firefox",
+    "test:mobile": "playwright test --project=mobile",
+    "test:external": "playwright test --project=external",
+    "test:smoke": "playwright test --project=chromium --grep @smoke",
+    "test:ui": "playwright test --ui",
+    "test:update-snapshots": "playwright test --project=chromium --project=firefox --update-snapshots",
+    "test:prod": "playwright test --config=playwright-prod.config.ts",
+    "report": "playwright show-report",
+    "PageObjects-chrome": "playwright test UsePOM.spec.ts --project=chromium",
+    "PageObjects-firefox": "playwright test UsePOM.spec.ts --project=firefox",
+    "PageObjects-all": "playwright test UsePOM.spec.ts --project=chromium --project=firefox",
+    "allure:generate": "allure generate allure-results -o allure-report --name \"Playwright E2E Framework\"",
+    "allure:open": "allure open allure-report",
+    "allure:clean": "rimraf allure-results allure-report"
   },
   "overrides": {
     "stylus": "github:stylus/stylus#0.54.5"
@@ -68,9 +82,11 @@
     "@compodoc/compodoc": "^1.1.19",
     "@faker-js/faker": "^10.5.0",
     "@fortawesome/fontawesome-free": "^5.2.0",
-    "@playwright/test": "^1.58.0",
+    "@playwright/test": "1.58.0",
     "@types/leaflet": "1.2.3",
     "@types/node": "^12.12.70",
+    "allure": "3.34.1",
+    "allure-playwright": "3.16.0",
     "codelyzer": "^0.0.28",
     "conventional-changelog-cli": "^2.2.2",
     "dotenv": "^17.4.2",

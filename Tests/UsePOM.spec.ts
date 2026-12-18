@@ -1,37 +1,26 @@
-import {test,expect} from "@playwright/test"
-import {PageManager} from "../page-objects/pageManager"
-import {faker} from "@faker-js/faker"
-import { argosScreenshot } from "@argos-ci/playwright"
+import { argosScreenshot } from '@argos-ci/playwright';
+import { test } from '../page-objects/fixtures';
 
-test.beforeEach(async({page})=>{
-    await page.goto("/")
-})
+test.describe('Page Object Model', () => {
+  test('navigates through every page-object route', async ({ pageManager }) => {
+    const nav = pageManager.navigateTo();
+    await nav.navigateToFormsPage();
+    await nav.navigateToDatePickerPage();
+    await nav.navigateToSmartTablePage();
+    await nav.navigateToToastrPage();
+    await nav.navigateToTooltipPage();
+  });
 
-test("Navigate to forms page",async({page})=>{
-    const pm=new PageManager(page)
-    await pm.navigateTo().navigateToFormsPage()
-    await pm.navigateTo().navigateToDatePickerPage()
-    await pm.navigateTo().navigateToSmartTablePage()
-    await pm.navigateTo().navigateToTosterPage()
-    await pm.navigateTo().navigateToTooltipPage()
-})
-test('paramatarized methods', async({page})=>{
-    const pm=new PageManager(page)
+  test('selects a date 17 days ahead', async ({ pageManager }) => {
+    await pageManager.navigateTo().navigateToDatePickerPage();
+    await pageManager.onDatePickerPage().selectCommonDatePickerDateFromToday(17);
+  });
 
-    const randomfullname=faker.person.fullName()
-    const randomemail=`${randomfullname.replace(" ", "")}${faker.number.int({ min: 1, max: 999 })}@test.com`
-
-    await pm.navigateTo().navigateToFormsPage()
-    await pm.onFormLayoutPage().submitUsingTheGridFormWithCredentialsAndSelectOptions(randomemail,randomfullname,"Option 2")
-    await page.locator("nb-card", { hasText: "Inline form" }).screenshot({path:"screenshots/formsLayoutsPage.png"})
-    await pm.onFormLayoutPage().submitInlineFormWithNameEmailAndCheckbox(randomfullname,randomemail,false)
-    // await pm.navigateTo().navigateToDatePickerPage()
-    // await pm.onDatePickerPage().selectCommonDatePickerDateFromToday(17)
-})
-test.only("Testing With Argos Ci ",async({page})=>{
-    const pm=new PageManager(page)
-    await pm.navigateTo().navigateToFormsPage()
-    await argosScreenshot(page, "formsLayoutsPage", { fullPage: true });
-    await pm.navigateTo().navigateToDatePickerPage()
-    await argosScreenshot(page, "datePickerPage", { fullPage: true });
-})
+  test('captures Argos visual snapshots @visual', async ({ page, pageManager }) => {
+    // Locally this saves to ./screenshots; the Argos reporter uploads on CI.
+    await pageManager.navigateTo().navigateToFormsPage();
+    await argosScreenshot(page, 'formsLayoutsPage', { fullPage: true });
+    await pageManager.navigateTo().navigateToDatePickerPage();
+    await argosScreenshot(page, 'datePickerPage', { fullPage: true });
+  });
+});

@@ -1,20 +1,19 @@
-import {test,expect} from "@playwright/test"
-import {PageManager} from "../page-objects/pageManager"
-import {faker} from "@faker-js/faker"
+import { faker } from '@faker-js/faker';
+import { test } from '../page-objects/fixtures';
 
-test.beforeEach(async({page})=>{
-    await page.goto("/")
-})
+// The pageManager fixture opens the app before each test, so no beforeEach is needed.
+test('submits both forms with generated data', async ({ page, pageManager }, testInfo) => {
+  const fullName = faker.person.fullName();
+  const email = faker.internet.email({ firstName: fullName.split(' ')[0], provider: 'test.com' });
 
+  await pageManager.navigateTo().navigateToFormsPage();
+  await pageManager.onFormLayoutPage().submitUsingTheGridFormWithCredentialsAndSelectOptions(email, fullName, 'Option 2');
 
-test('paramatarized methods', async({page})=>{
-    const pm=new PageManager(page)
+  // Attached to the HTML report instead of written into the repo.
+  await testInfo.attach('inline-form', {
+    body: await page.locator('nb-card', { hasText: 'Inline form' }).screenshot(),
+    contentType: 'image/png',
+  });
 
-    const randomfullname=faker.person.fullName()
-    const randomemail=`${randomfullname.replace(" ", "")}${faker.number.int({ min: 1, max: 999 })}@test.com`
-
-    await pm.navigateTo().navigateToFormsPage()
-    await pm.onFormLayoutPage().submitUsingTheGridFormWithCredentialsAndSelectOptions(randomemail,randomfullname,"Option 2")
-    await page.locator("nb-card", { hasText: "Inline form" }).screenshot({path:"screenshots/formsLayoutsPage.png"})
-    await pm.onFormLayoutPage().submitInlineFormWithNameEmailAndCheckbox(randomfullname,randomemail,false)
-})
+  await pageManager.onFormLayoutPage().submitInlineFormWithNameEmailAndCheckbox(fullName, email, true);
+});

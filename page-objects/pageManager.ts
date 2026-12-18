@@ -1,27 +1,29 @@
-import {Page , expect}from "@playwright/test";
-import {NavigationPage} from "../page-objects/navigationpage"
-import {FormLayoutPage } from "../page-objects/formLayoutPage"
-import {DatePickerPage} from "../page-objects/datePickerPage"
+import { Page } from '@playwright/test';
+import { NavigationPage } from './navigationpage';
+import { FormLayoutPage } from './formLayoutPage';
+import { DatePickerPage } from './datePickerPage';
 
-export class PageManager{
-    private readonly page: Page
-    private readonly NavigationPage: NavigationPage
-    private readonly FormLayoutPage: FormLayoutPage
-    private readonly DatePickerPage: DatePickerPage
+/** Single entry point to every page object, sharing one Page. */
+export class PageManager {
+  private readonly navigationPage: NavigationPage;
+  private readonly formLayoutPage: FormLayoutPage;
+  private readonly datePickerPage: DatePickerPage;
 
-    constructor(page:Page){
-        this.page=page
-        this.NavigationPage=new NavigationPage(this.page)
-        this.FormLayoutPage=new FormLayoutPage(this.page)
-        this.DatePickerPage=new DatePickerPage(this.page)
-    }
-    navigateTo(){
-        return this.NavigationPage
-    }
-    onFormLayoutPage(){
-        return this.FormLayoutPage
-    }
-    onDatePickerPage(){
-        return this.DatePickerPage
-    }   
+  constructor(page: Page) {
+    this.navigationPage = new NavigationPage(page);
+    this.formLayoutPage = new FormLayoutPage(page);
+    this.datePickerPage = new DatePickerPage(page);
+  }
+
+  navigateTo() {
+    return this.navigationPage;
+  }
+
+  onFormLayoutPage() {
+    return this.formLayoutPage;
+  }
+
+  onDatePickerPage() {
+    return this.datePickerPage;
+  }
 }

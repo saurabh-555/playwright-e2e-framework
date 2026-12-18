@@ -1,38 +1,29 @@
-import {test,expect} from "@playwright/test"
+import { test, expect } from '@playwright/test';
 
-test.beforeEach(async({page})=>{
-    await page.goto("http://uitestingplayground.com/ajax/")
-    await page.getByRole("button",{name:"Button Triggering AJAX Request"}).click()
-})
+// Runs in the "external" project: targets uitestingplayground.com, whose AJAX
+// endpoint responds after ~15 s, so assertions here use a 20 s timeout.
+const AJAX_TIMEOUT = 20_000;
 
-test("Auto waiting",async({page})=>{
-    const message=page.locator(".bg-success")
-    //await message.click()
-    // await message.waitFor({state:"attached"})
-    // const text = await message.allTextContents()
-    // expect(text).toContain("Data loaded with AJAX get request.")
-    
-    await expect(message).toHaveText("Data loaded with AJAX get request.",{timeout:20000})
-})
-test("Alternative Waits",async({page})=>{
-    const message=page.locator(".bg-success")
+test.beforeEach(async ({ page }) => {
+  await page.goto('http://uitestingplayground.com/ajax/');
+  await page.getByRole('button', { name: 'Button Triggering AJAX Request' }).click();
+});
 
-    //wait for element
-    //await page.waitForSelector(".bg-success")
+test('auto-waits with a web-first assertion', async ({ page }) => {
+  // Preferred: the assertion retries until the text appears or the timeout hits.
+  await expect(page.locator('.bg-success')).toHaveText('Data loaded with AJAX get request.', {
+    timeout: AJAX_TIMEOUT,
+  });
+});
 
-    //wait for particular response
-    // await page.waitForResponse("http://uitestingplayground.com/ajaxdata")
+test('waits for a specific network response', async ({ page }) => {
+  // Alternative when the UI gives no stable signal: wait on the request itself.
+  await page.waitForResponse('**/ajaxdata', { timeout: AJAX_TIMEOUT });
+  await expect(page.locator('.bg-success')).toHaveText('Data loaded with AJAX get request.');
+});
 
-    //wait for network calls to be completed
-    await page.waitForLoadState("networkidle")
-
-    const text = await message.allTextContents()
-    expect(text).toContain("Data loaded with AJAX get request.")
-})
-
-test('timeout @smoke',async({page})=>{
-    //test.setTimeout(12000)
-    test.slow()
-    const Button=page.locator(".bg-success")
-    await Button.click()
-})
+test('extends the timeout for a slow test @smoke', async ({ page }) => {
+  // test.slow() triples this test's timeout.
+  test.slow();
+  await page.locator('.bg-success').click({ timeout: AJAX_TIMEOUT });
+});

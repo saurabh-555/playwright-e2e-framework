@@ -1,16 +1,19 @@
-import {test,expect } from "@playwright/test"
+import { test, expect } from '@playwright/test';
 
-test("Drag and Drop with iFrame",async({page})=>{
-    page.goto('https://www.globalsqa.com/demo-site/draganddrop/')
-    
-    const frame= page.frameLocator('[rel-title="Photo Manager"] iframe')
-    await frame.locator('li', {hasText:"High Tatras 2"}).dragTo(frame.locator('#trash')) 
+// Runs in the "external" project: targets globalsqa.com.
+test('drags items into the trash inside an iframe', async ({ page }) => {
+  await page.goto('https://www.globalsqa.com/demo-site/draganddrop/');
+  const frame = page.frameLocator('[rel-title="Photo Manager"] iframe');
+  const trash = frame.locator('#trash');
 
-    //more generic way to drag and drop
-    await frame.locator('li', {hasText:"High Tatras 4"}).hover()
-    await page.mouse.down()
-    await frame.locator('#trash').hover()
-    await page.mouse.up()
+  // High-level API.
+  await frame.locator('li', { hasText: 'High Tatras 2' }).dragTo(trash);
 
-    await expect(frame.locator('#trash li h5')).toHaveText(["High Tatras 2","High Tatras 4"])
-})
+  // Low-level mouse control, for widgets that ignore synthetic drag events.
+  await frame.locator('li', { hasText: 'High Tatras 4' }).hover();
+  await page.mouse.down();
+  await trash.hover();
+  await page.mouse.up();
+
+  await expect(trash.locator('li h5')).toHaveText(['High Tatras 2', 'High Tatras 4']);
+});
