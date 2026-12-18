@@ -162,10 +162,20 @@ Every run writes raw results to `allure-results/` through `allure-playwright`. T
 Allure 3 CLI, which runs on Node and needs no Java:
 
 ```bash
-npm run allure:generate   # allure-results/ -> allure-report/
+npm run allure:generate   # allure-results/ -> allure-report/index.html
 npm run allure:open       # serve allure-report/ in the browser
 npm run allure:clean      # delete both folders
 ```
+
+`allurerc.mjs` configures the report as a single self-contained `index.html`, so it can also be opened
+by double-clicking the file, without `allure:open`.
+
+On CI, every run of every browser attaches the report:
+
+- **Run summary page:** a results table (passed, failed, broken, flaky, skipped) per browser with a
+  download link, written by `.github/scripts/allure-summary.mjs`.
+- **Artifacts:** `allure-report-<project>`, kept 14 days. The zip holds a single `index.html`; unzip it
+  and open it in a browser.
 
 Passing `--reporter=<name>` on the command line replaces every reporter in the config, Allure included,
 so no Allure results are written for that run.
@@ -191,35 +201,43 @@ docker run --rm -v "$(pwd)":/work -w /work mcr.microsoft.com/playwright:v1.58.0-
 
 ## CI
 
-`.github/workflows/playwright.yml` runs on pushes and pull requests to `main`/`master`, and on manual dispatch.
+Three workflows live in `.github/workflows/`:
 
-1. Ubuntu 24.04 runner, pinned because Playwright 1.58 has no browser builds for newer Ubuntu releases.
-   Update it together with `@playwright/test`.
-2. Node 22 with the npm cache.
-3. `npm ci --force`.
-4. Installs only the browser the selected project needs, with its system packages.
-5. Runs the tests. Pushes and pull requests run `npx playwright test --project=chromium`.
-6. Uploads the Playwright HTML report and the Allure report (kept 14 days), plus `test-results/` with
+| File | Trigger | What it does |
+| --- | --- | --- |
+| `playwright.yml` | push and pull request to `main`/`master` | runs the Chromium suite |
+| `run-selected-tests.yml` | manual, **Actions > Run Selected Tests > Run workflow** | runs the browsers and tests you choose |
+| `playwright-run.yml` | called by the two above | shared steps: install, run, upload reports |
+
+Each run of `playwright-run.yml`:
+
+1. Uses an Ubuntu 24.04 runner, pinned because Playwright 1.58 has no browser builds for newer Ubuntu
+   releases. Update it together with `@playwright/test`.
+2. Sets up Node 22 with the npm cache and runs `npm ci --force`.
+3. Installs only the browser the project needs, with its system packages.
+4. Runs the tests and prints the exact `npx playwright test ...` command in the log.
+5. Uploads the Playwright HTML report and the Allure report (kept 14 days), plus `test-results/` with
    traces and videos when the run fails (kept 7 days). Artifact names end with the project, e.g.
    `allure-report-firefox`.
 
-A newer push to the same branch cancels the run in progress. The job has read-only repository permissions
-and a 45-minute timeout.
+A newer push to the same branch cancels the automatic run in progress. Jobs have read-only repository
+permissions and a 45-minute timeout.
 
 Secrets: `ARGOS_TOKEN` (optional). Without it, the Argos upload is skipped and the run still passes.
 
-### Running a chosen set of tests on CI
+### Running selected tests on CI
 
-Open **Actions > Playwright Tests > Run workflow**, pick the branch and fill in:
+Open **Actions > Run Selected Tests > Run workflow**, pick the branch and fill in:
 
-| Input | Values | Example |
+| Input | Values | Notes |
 | --- | --- | --- |
-| `project` | `chromium` (default), `firefox`, `mobile`, `external`, `all` | `firefox` |
-| `grep` | a tag or part of a test title; empty runs everything | `@smoke`, `web tables` |
-| `spec` | one spec file name; empty runs every file | `uiComponent.spec.ts` |
+| `chromium`, `firefox`, `mobile`, `external` | checkboxes | each ticked browser runs as its own parallel job; at least one is required |
+| `suite` | `all`, `@smoke`, `@regression`, `@visual` | filters by tag |
+| `grep` | free text, e.g. `web tables` | matches test titles or tags; overrides `suite` |
+| `spec` | a spec file, e.g. `uiComponent.spec.ts` | runs only that file |
 
-The step log prints the exact command, e.g. `npx playwright test --project=firefox --grep @smoke`.
-`mobile` installs WebKit (iPhone 15 profile) and `all` installs Chromium, Firefox and WebKit.
+One browser failing does not cancel the others. When a filter matches no tests in a browser (for example
+`@smoke` on `mobile`), that job passes with zero tests instead of failing.
 
 ## Troubleshooting
 

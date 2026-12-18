@@ -24,7 +24,7 @@
     "PageObjects-chrome": "playwright test UsePOM.spec.ts --project=chromium",
     "PageObjects-firefox": "playwright test UsePOM.spec.ts --project=firefox",
     "PageObjects-all": "playwright test UsePOM.spec.ts --project=chromium --project=firefox",
-    "allure:generate": "allure generate allure-results -o allure-report --name \"Playwright E2E Framework\"",
+    "allure:generate": "allure generate allure-results",
     "allure:open": "allure open allure-report",
     "allure:clean": "rimraf allure-results allure-report"
   },

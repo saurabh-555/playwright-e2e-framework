@@ -1,0 +1,119 @@
+# Reusable workflow: installs dependencies and one project's browser, runs the
+# tests and uploads reports. Called by playwright.yml and run-selected-tests.yml.
+name: Playwright run
+
+on:
+  workflow_call:
+    inputs:
+      project:
+        description: 'Playwright project: chromium, firefox, mobile, external or all'
+        type: string
+        default: chromium
+      grep:
+        description: Only tests whose title or tag matches; empty runs all
+        type: string
+        default: ''
+      spec:
+        description: Only this spec file; empty runs all
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: e2e (${{ inputs.project }})
+    # Pinned: ubuntu-latest moves to new releases (26.04 at the time of writing)
+    # before Playwright ships browser builds for them. Change together with the
+    # @playwright/test version.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      # Stops the Angular CLI analytics prompt from blocking `ng serve`.
+      NG_CLI_ANALYTICS: 'false'
+      # Inputs are passed through env, never interpolated into scripts, so
+      # typed values cannot inject shell commands.
+      PW_PROJECT: ${{ inputs.project }}
+      PW_GREP: ${{ inputs.grep }}
+      PW_SPEC: ${{ inputs.spec }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          # @playwright/test 1.58 and @faker-js/faker 10 need Node >= 20.
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        # --force matches how package-lock.json was generated: it keeps peer
+        # dependencies such as webpack that the Angular 14 builder needs and
+        # --legacy-peer-deps would omit.
+        run: npm ci --force
+
+      - name: Install browsers
+        # mobile uses the iPhone 15 profile (WebKit); external uses Chromium.
+        run: |
+          case "$PW_PROJECT" in
+            chromium|external) browsers="chromium" ;;
+            firefox)           browsers="firefox" ;;
+            mobile)            browsers="webkit" ;;
+            all)               browsers="chromium firefox webkit" ;;
+            *) echo "Unknown project: $PW_PROJECT"; exit 1 ;;
+          esac
+          npx playwright install --with-deps $browsers
+
+      - name: Run Playwright tests
+        env:
+          ARGOS_TOKEN: ${{ secrets.ARGOS_TOKEN }}
+        run: |
+          args=()
+          [ "$PW_PROJECT" != "all" ] && args+=(--project="$PW_PROJECT")
+          [ -n "$PW_GREP" ] && args+=(--grep "$PW_GREP")
+          [ -n "$PW_SPEC" ] && args+=("$PW_SPEC")
+          # A filter can legitimately match nothing in one project (e.g. @smoke on
+          # mobile); that leg should pass, not fail the whole run.
+          if [ -n "$PW_GREP" ] || [ -n "$PW_SPEC" ]; then args+=(--pass-with-no-tests); fi
+          echo "npx playwright test ${args[*]}"
+          npx playwright test "${args[@]}"
+
+      - name: Upload HTML report
+        uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && hashFiles('playwright-report/**') != '' }}
+        with:
+          name: playwright-report-${{ inputs.project }}
+          path: playwright-report/
+          retention-days: 14
+
+      # Skipped when an earlier step failed before any test wrote results.
+      - name: Generate Allure report
+        id: allure
+        if: ${{ !cancelled() && hashFiles('allure-results/*.json') != '' }}
+        run: npm run allure:generate
+
+      # allurerc.mjs builds a single-file report, so index.html is the whole
+      # report. summary.json stays on the runner for the summary step below.
+      - name: Upload Allure report
+        id: allure-upload
+        uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.allure.outcome == 'success' }}
+        with:
+          name: allure-report-${{ inputs.project }}
+          path: allure-report/index.html
+          retention-days: 14
+
+      - name: Add Allure results to the run summary
+        if: ${{ !cancelled() && steps.allure.outcome == 'success' }}
+        env:
+          PROJECT: ${{ inputs.project }}
+          ALLURE_URL: ${{ steps.allure-upload.outputs.artifact-url }}
+        run: node .github/scripts/allure-summary.mjs >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload traces and failure artifacts
+        uses: actions/upload-artifact@v4
+        if: ${{ failure() && hashFiles('test-results/**') != '' }}
+        with:
+          name: test-results-${{ inputs.project }}
+          path: test-results/
+          retention-days: 7

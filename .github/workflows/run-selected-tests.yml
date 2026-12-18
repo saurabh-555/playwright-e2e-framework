@@ -1,0 +1,94 @@
+# On-demand runs: Actions > Run Selected Tests > Run workflow.
+# Each ticked browser runs as its own parallel job with its own reports.
+name: Run Selected Tests
+
+on:
+  workflow_dispatch:
+    inputs:
+      chromium:
+        description: Chromium (desktop)
+        type: boolean
+        default: true
+      firefox:
+        description: Firefox (desktop)
+        type: boolean
+        default: false
+      mobile:
+        description: Mobile (iPhone 15, WebKit)
+        type: boolean
+        default: false
+      external:
+        description: External demo sites (Chromium)
+        type: boolean
+        default: false
+      suite:
+        description: Test suite by tag
+        type: choice
+        options: [all, '@smoke', '@regression', '@visual']
+        default: all
+      grep:
+        description: 'Custom title/tag filter; overrides suite (e.g. web tables)'
+        type: string
+        required: false
+      spec:
+        description: 'Only this spec file (e.g. uiComponent.spec.ts)'
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: Select projects
+    runs-on: ubuntu-24.04
+    outputs:
+      projects: ${{ steps.matrix.outputs.projects }}
+      grep: ${{ steps.matrix.outputs.grep }}
+    steps:
+      - id: matrix
+        env:
+          CHROMIUM: ${{ inputs.chromium }}
+          FIREFOX: ${{ inputs.firefox }}
+          MOBILE: ${{ inputs.mobile }}
+          EXTERNAL: ${{ inputs.external }}
+          SUITE: ${{ inputs.suite }}
+          GREP: ${{ inputs.grep }}
+        run: |
+          projects=()
+          [ "$CHROMIUM" = "true" ] && projects+=(chromium)
+          [ "$FIREFOX" = "true" ] && projects+=(firefox)
+          [ "$MOBILE" = "true" ] && projects+=(mobile)
+          [ "$EXTERNAL" = "true" ] && projects+=(external)
+          if [ ${#projects[@]} -eq 0 ]; then
+            echo "::error::Tick at least one browser."
+            exit 1
+          fi
+          # Entries are fixed project names, so plain quoting builds valid JSON.
+          json="[$(printf '"%s",' "${projects[@]}" | sed 's/,$//')]"
+
+          # A custom grep wins over the suite dropdown; "all" means no filter.
+          filter="$GREP"
+          if [ -z "$filter" ] && [ "$SUITE" != "all" ]; then filter="$SUITE"; fi
+
+          echo "projects=$json" >> "$GITHUB_OUTPUT"
+          {
+            echo 'grep<<EOF'
+            echo "$filter"
+            echo 'EOF'
+          } >> "$GITHUB_OUTPUT"
+          echo "Projects: $json | filter: ${filter:-<none>}"
+
+  test:
+    needs: plan
+    strategy:
+      # One browser failing does not cancel the others.
+      fail-fast: false
+      matrix:
+        project: ${{ fromJSON(needs.plan.outputs.projects) }}
+    uses: ./.github/workflows/playwright-run.yml
+    with:
+      project: ${{ matrix.project }}
+      grep: ${{ needs.plan.outputs.grep }}
+      spec: ${{ inputs.spec }}
+    secrets: inherit
