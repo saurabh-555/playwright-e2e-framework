@@ -5,7 +5,22 @@ on:
     branches: [main, master]
   pull_request:
     branches: [main, master]
+  # Manual runs from Actions > Playwright Tests > Run workflow.
   workflow_dispatch:
+    inputs:
+      project:
+        description: Playwright project to run
+        type: choice
+        options: [chromium, firefox, mobile, external, all]
+        default: chromium
+      grep:
+        description: 'Only tests matching this tag or title, e.g. @smoke (empty = all)'
+        type: string
+        required: false
+      spec:
+        description: 'Only this spec file, e.g. uiComponent.spec.ts (empty = all)'
+        type: string
+        required: false
 
 # A newer push to the same branch cancels the run already in progress.
 concurrency:
@@ -17,18 +32,27 @@ permissions:
 
 jobs:
   test:
-    name: e2e (chromium)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    name: e2e (${{ inputs.project || 'chromium' }})
+    # Pinned: ubuntu-latest moves to new releases (26.04 at the time of writing)
+    # before Playwright ships browser builds for them. Change together with the
+    # @playwright/test version.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
     env:
       # Stops the Angular CLI analytics prompt from blocking `ng serve`.
       NG_CLI_ANALYTICS: 'false'
+      # Push and pull_request runs have no inputs and fall back to chromium.
+      # Inputs are passed through env, never interpolated into scripts, so
+      # typed values cannot inject shell commands.
+      PW_PROJECT: ${{ inputs.project || 'chromium' }}
+      PW_GREP: ${{ inputs.grep }}
+      PW_SPEC: ${{ inputs.spec }}
     steps:
       - uses: actions/checkout@v5
 
       - uses: actions/setup-node@v5
         with:
-          # Pinned major: @playwright/test 1.58 and @faker-js/faker 10 need Node >= 20.
+          # @playwright/test 1.58 and @faker-js/faker 10 need Node >= 20.
           node-version: 22
           cache: npm
 
@@ -38,54 +62,55 @@ jobs:
         # --legacy-peer-deps would omit.
         run: npm ci --force
 
-      - name: Read Playwright version
-        id: pw
-        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
-
-      - name: Cache Playwright browsers
-        id: pw-cache
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium
-
-      - name: Install Chromium
-        if: steps.pw-cache.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps chromium
-
-      - name: Install Chromium system dependencies
-        if: steps.pw-cache.outputs.cache-hit == 'true'
-        run: npx playwright install-deps chromium
+      - name: Install browsers
+        # mobile uses the iPhone 15 profile (WebKit); external uses Chromium.
+        run: |
+          case "$PW_PROJECT" in
+            chromium|external) browsers="chromium" ;;
+            firefox)           browsers="firefox" ;;
+            mobile)            browsers="webkit" ;;
+            all)               browsers="chromium firefox webkit" ;;
+            *) echo "Unknown project: $PW_PROJECT"; exit 1 ;;
+          esac
+          npx playwright install --with-deps $browsers
 
       - name: Run Playwright tests
-        run: npx playwright test --project=chromium
         env:
           ARGOS_TOKEN: ${{ secrets.ARGOS_TOKEN }}
+        run: |
+          args=()
+          [ "$PW_PROJECT" != "all" ] && args+=(--project="$PW_PROJECT")
+          [ -n "$PW_GREP" ] && args+=(--grep "$PW_GREP")
+          [ -n "$PW_SPEC" ] && args+=("$PW_SPEC")
+          echo "npx playwright test ${args[*]}"
+          npx playwright test "${args[@]}"
 
       - name: Upload HTML report
         uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && hashFiles('playwright-report/**') != '' }}
         with:
-          name: playwright-report
+          name: playwright-report-${{ env.PW_PROJECT }}
           path: playwright-report/
           retention-days: 14
 
+      # Skipped when an earlier step failed before any test wrote results.
       - name: Generate Allure report
-        if: ${{ !cancelled() }}
+        id: allure
+        if: ${{ !cancelled() && hashFiles('allure-results/*.json') != '' }}
         run: npm run allure:generate
 
       - name: Upload Allure report
         uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.allure.outcome == 'success' }}
         with:
-          name: allure-report
+          name: allure-report-${{ env.PW_PROJECT }}
           path: allure-report/
           retention-days: 14
 
       - name: Upload traces and failure artifacts
         uses: actions/upload-artifact@v4
-        if: ${{ failure() }}
+        if: ${{ failure() && hashFiles('test-results/**') != '' }}
         with:
-          name: test-results
+          name: test-results-${{ env.PW_PROJECT }}
           path: test-results/
           retention-days: 7

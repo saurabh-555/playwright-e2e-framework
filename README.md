@@ -193,17 +193,33 @@ docker run --rm -v "$(pwd)":/work -w /work mcr.microsoft.com/playwright:v1.58.0-
 
 `.github/workflows/playwright.yml` runs on pushes and pull requests to `main`/`master`, and on manual dispatch.
 
-1. Node 22 with the npm cache.
-2. `npm ci --force`.
-3. Chromium installed, with the browser binaries cached per Playwright version.
-4. `npx playwright test --project=chromium`.
-5. Uploads the Playwright HTML report and the Allure report (kept 14 days), plus `test-results/` with
-   traces and videos when the run fails (kept 7 days).
+1. Ubuntu 24.04 runner, pinned because Playwright 1.58 has no browser builds for newer Ubuntu releases.
+   Update it together with `@playwright/test`.
+2. Node 22 with the npm cache.
+3. `npm ci --force`.
+4. Installs only the browser the selected project needs, with its system packages.
+5. Runs the tests. Pushes and pull requests run `npx playwright test --project=chromium`.
+6. Uploads the Playwright HTML report and the Allure report (kept 14 days), plus `test-results/` with
+   traces and videos when the run fails (kept 7 days). Artifact names end with the project, e.g.
+   `allure-report-firefox`.
 
 A newer push to the same branch cancels the run in progress. The job has read-only repository permissions
-and a 30-minute timeout.
+and a 45-minute timeout.
 
 Secrets: `ARGOS_TOKEN` (optional). Without it, the Argos upload is skipped and the run still passes.
+
+### Running a chosen set of tests on CI
+
+Open **Actions > Playwright Tests > Run workflow**, pick the branch and fill in:
+
+| Input | Values | Example |
+| --- | --- | --- |
+| `project` | `chromium` (default), `firefox`, `mobile`, `external`, `all` | `firefox` |
+| `grep` | a tag or part of a test title; empty runs everything | `@smoke`, `web tables` |
+| `spec` | one spec file name; empty runs every file | `uiComponent.spec.ts` |
+
+The step log prints the exact command, e.g. `npx playwright test --project=firefox --grep @smoke`.
+`mobile` installs WebKit (iPhone 15 profile) and `all` installs Chromium, Firefox and WebKit.
 
 ## Troubleshooting
 
@@ -214,6 +230,7 @@ Secrets: `ARGOS_TOKEN` (optional). Without it, the Argos upload is skipped and t
 | `Port 4200 is already in use` | see [Port 4200 already in use](#port-4200-already-in-use) |
 | `page.goto: Timeout` on the first tests | `ng serve` was still compiling; rerun, or start `npm start` first so it is reused |
 | Snapshot mismatch on another OS | baselines are per OS; see [Screenshot baselines](#screenshot-baselines) |
+| CI: `Playwright does not support chromium on ubuntuNN.NN-x64` | the runner OS is newer than this Playwright version; keep `runs-on` pinned, or upgrade `@playwright/test` and then the runner |
 
 ## Licence
 
