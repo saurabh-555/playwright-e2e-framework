@@ -82,7 +82,11 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: null,
+        launchOptions: { args: ['--start-maximized'] },
+      },
       testIgnore: [...EXTERNAL_SPECS, ...MOBILE_SPECS],
     },
     {
