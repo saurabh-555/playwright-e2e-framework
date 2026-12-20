@@ -35,7 +35,9 @@ const MAXIMIZED_CHROME = {
 };
 const FULL_HD_CHROME = { ...devices['Desktop Chrome'], viewport: { width: 1920, height: 1080 } };
 
-const LOCAL_REPORTERS: ReporterDescription[] = [['list'], ['html', { open: 'on-failure' }]];
+// The HTML report stays available through `npm run report`; Allure is the report
+// that opens automatically (see OPEN_ALLURE_REPORTER).
+const LOCAL_REPORTERS: ReporterDescription[] = [['list'], ['html', { open: 'never' }]];
 
 const CI_REPORTERS: ReporterDescription[] = [
   ['github'],
@@ -56,6 +58,9 @@ const ALLURE_REPORTER: ReporterDescription = [
     environmentInfo: { base_url: BASE_URL, node: process.version, os: process.platform },
   },
 ];
+
+/** Builds and opens the Allure report after each local run; ALLURE_OPEN=0 turns it off. */
+const OPEN_ALLURE_REPORTER: ReporterDescription = ['./reporters/openAllureReport.ts'];
 
 export default defineConfig({
   // Scoped to the test folder so Playwright never scans node_modules or src/.
@@ -82,7 +87,10 @@ export default defineConfig({
   // visual review, so local toHaveScreenshot checks are skipped there.
   ignoreSnapshots: isCI,
 
-  reporter: [...(isCI ? CI_REPORTERS : LOCAL_REPORTERS), ALLURE_REPORTER],
+  // Order matters: the opener must come after allure-playwright.
+  reporter: isCI
+    ? [...CI_REPORTERS, ALLURE_REPORTER]
+    : [...LOCAL_REPORTERS, ALLURE_REPORTER, OPEN_ALLURE_REPORTER],
 
   use: {
     baseURL: BASE_URL,

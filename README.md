@@ -125,6 +125,8 @@ page-objects/
   formLayoutPage.ts             Forms > Form Layouts actions
   datePickerPage.ts             Forms > Datepicker, past and future dates
   helperBase.ts                 shared base class
+reporters/
+  openAllureReport.ts           builds and opens the Allure report after local runs
 playwright.config.ts            main config
 playwright-prod.config.ts       config for a deployed BASE_URL
 .github/workflows/playwright.yml CI pipeline
@@ -162,7 +164,7 @@ Conventions:
 | Expect / action / navigation timeout | 10 s / 15 s / 60 s | same |
 | Trace | on first retry | on first retry |
 | Screenshot / video | kept on failure | kept on failure |
-| Reporters | list, HTML, Allure | GitHub annotations, dot, HTML, JUnit, Argos, Allure |
+| Reporters | list, HTML (`npm run report`), Allure (opens automatically) | GitHub annotations, dot, HTML, JUnit, Argos, Allure |
 | Local screenshot assertions | checked | skipped (`ignoreSnapshots`), Argos covers visual review |
 
 ## Reports
@@ -173,8 +175,21 @@ Written to `playwright-report/`. Open it with `npm run report`.
 
 ### Allure report
 
-Every run writes raw results to `allure-results/` through `allure-playwright`. The report is built with the
-Allure 3 CLI, which runs on Node and needs no Java:
+Every run writes raw results to `allure-results/` through `allure-playwright`: one `*-result.json` per test
+attempt, `*-container.json` files for suites and hooks, `*-attachment.*` files for screenshots, videos and
+traces, and `environment.properties`. The report is built from them with the Allure 3 CLI, which runs on
+Node and needs no Java.
+
+**Local runs open the report automatically.** `reporters/openAllureReport.ts` clears `allure-results/` when a
+run starts, then builds `allure-report/index.html` when it ends and opens it in the default browser. It does
+nothing on CI, when no test ran (e.g. `--list`), or with `ALLURE_OPEN=0`:
+
+```bash
+ALLURE_OPEN=0 npx playwright test             # bash: run without opening the report
+$env:ALLURE_OPEN=0; npx playwright test       # PowerShell
+```
+
+Manual commands:
 
 ```bash
 npm run allure:generate   # allure-results/ -> allure-report/index.html
@@ -194,9 +209,6 @@ On CI, every run of every browser attaches the report:
 
 Passing `--reporter=<name>` on the command line replaces every reporter in the config, Allure included,
 so no Allure results are written for that run.
-
-`allure-results/` accumulates across runs until it is cleaned. Run `npm run allure:clean` before a run
-when the report should cover that run only.
 
 ### Argos visual testing
 
