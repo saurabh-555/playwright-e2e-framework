@@ -19,6 +19,7 @@
     "test:external": "playwright test --project=external",
     "test:smoke": "playwright test --project=chromium --grep @smoke",
     "test:ui": "playwright test --ui",
+    "test:debug": "playwright test --project=chromium --debug",
     "test:update-snapshots": "playwright test --project=chromium --project=firefox --update-snapshots",
     "test:prod": "playwright test --config=playwright-prod.config.ts",
     "report": "playwright show-report",

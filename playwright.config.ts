@@ -19,6 +19,22 @@ const EXTERNAL_SPECS = ['autoWaiting.spec.ts', 'daragAndDropWithiFrame.spec.ts']
 /** Specs written for one specific project; other projects skip them. */
 const MOBILE_SPECS = ['testMobile.spec.ts'];
 
+/**
+ * Chromium window size. Headless runs (CI, plain `npx playwright test`) use a fixed
+ * 1920x1080 viewport so layouts and screenshots are the same on every machine.
+ * When watching the browser, the window is maximised instead: `--debug` sets
+ * PWDEBUG automatically; for `--headed` runs set HEADED=1.
+ */
+const MAXIMIZED = !!process.env.PWDEBUG || process.env.HEADED === '1';
+// A null viewport cannot be combined with the preset's deviceScaleFactor.
+const { deviceScaleFactor: _unused, ...desktopChromeWithoutScale } = devices['Desktop Chrome'];
+const MAXIMIZED_CHROME = {
+  ...desktopChromeWithoutScale,
+  viewport: null,
+  launchOptions: { args: ['--start-maximized'] },
+};
+const FULL_HD_CHROME = { ...devices['Desktop Chrome'], viewport: { width: 1920, height: 1080 } };
+
 const LOCAL_REPORTERS: ReporterDescription[] = [['list'], ['html', { open: 'on-failure' }]];
 
 const CI_REPORTERS: ReporterDescription[] = [
@@ -83,9 +99,7 @@ export default defineConfig({
     {
       name: 'chromium',
       use: {
-        ...devices['Desktop Chrome'],
-        viewport: null,
-        launchOptions: { args: ['--start-maximized'] },
+        ...(MAXIMIZED ? MAXIMIZED_CHROME : FULL_HD_CHROME),
       },
       testIgnore: [...EXTERNAL_SPECS, ...MOBILE_SPECS],
     },

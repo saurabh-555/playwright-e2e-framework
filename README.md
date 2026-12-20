@@ -39,6 +39,7 @@ project and stops the server afterwards.
 | `npm run test:external` | specs that hit third-party demo sites |
 | `npm run test:smoke` | tests tagged `@smoke`, Chromium only |
 | `npm run test:ui` | Playwright UI mode for debugging |
+| `npm run test:debug` | Chromium with the Playwright Inspector, in a maximised window |
 | `npm run test:update-snapshots` | regenerate `toHaveScreenshot` baselines |
 | `npm run test:prod` | Chromium suite against a deployed app; needs `BASE_URL` |
 | `npm run report` | open the last Playwright HTML report |
@@ -49,6 +50,20 @@ Run one file or one test:
 npx playwright test uiComponent.spec.ts --project=chromium
 npx playwright test -g "web tables"
 ```
+
+### Window size and full screen
+
+Chromium runs at a fixed 1920x1080 viewport in headless runs (CI and a plain `npx playwright test`), so
+layouts and screenshots match on every machine. When you watch the browser, the window opens maximised:
+
+```bash
+npm run test:debug                                  # --debug maximises automatically
+HEADED=1 npx playwright test --project=chromium --headed            # bash
+$env:HEADED=1; npx playwright test --project=chromium --headed      # PowerShell
+```
+
+Without `HEADED=1`, `--headed` opens a 1920x1080 window. In a maximised window the screen size decides the
+layout, so `@visual` screenshot assertions can differ from the baselines; run those headless.
 
 ### Tags
 
